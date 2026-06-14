@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Periyar Library — Smart Reservation</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0b0d14;--surface:rgba(24,28,38,.65);--surface2:rgba(31,36,54,.8);--border:rgba(44,50,72,.5);--text:#e8eaf2;--muted:#8b95b8;--accent:#c9a96e;--accent-hover:#e0c28a;--win-f:#0d1f38;--win-s:#3a7bd5;--sm-f:#0e2218;--sm-s:#2e7d52;--res-f:#2a0f0f;--res-s:#7a2020;--mine-f:#061526;--mine-s:#2255aa;--sel-b:#f0b030}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(circle at 15% 50%,rgba(201,169,110,.05) 0%,transparent 50%),radial-gradient(circle at 85% 30%,rgba(58,123,213,.05) 0%,transparent 50%),linear-gradient(rgba(255,255,255,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.015) 1px,transparent 1px);background-size:100% 100%,100% 100%,36px 36px,36px 36px}
+#introScreen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at center,#141824 0%,var(--bg) 100%);transition:transform .8s cubic-bezier(.65,0,.2,1),opacity .8s}
+#introScreen.slide-up{transform:translateY(-100vh);opacity:0;pointer-events:none}
+.glass-card{background:rgba(24,28,38,.4);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.08);border-radius:24px;padding:3rem 2.5rem;text-align:center;max-width:440px;width:90%;box-shadow:0 20px 40px rgba(0,0,0,.4);animation:floatIn 1s cubic-bezier(.2,.8,.2,1)}
+.intro-title{font-family:'Playfair Display',serif;font-size:42px;font-weight:600;margin-bottom:8px}
+.intro-title span{color:var(--accent)}
+.intro-desc{font-size:14px;color:var(--muted);line-height:1.5;margin-bottom:2rem}
+.capacity-ring{width:120px;height:120px;margin:0 auto 2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative}
+.cap-svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.cap-bg{fill:none;stroke:rgba(76,175,130,.15);stroke-width:6}
+.cap-fill{fill:none;stroke:#4caf82;stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset 1.5s cubic-bezier(.4,0,.2,1)}
+.cap-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;width:88px;height:88px;background:var(--bg);border-radius:50%;z-index:1}
+.cap-val{font-size:24px;font-weight:600;color:#4caf82;line-height:1}
+.cap-lbl{font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-top:4px}
+.intro-form{display:flex;flex-direction:column;gap:12px}
+.live-ticker{display:flex;gap:12px;overflow:hidden;font-size:11px;color:var(--muted);background:rgba(0,0,0,.2);border-radius:8px;padding:6px 10px;border:1px solid var(--border);text-align:left;align-items:center}
+.live-dot{width:6px;height:6px;background:#4caf82;border-radius:50%;flex-shrink:0;animation:pulse 1.5s ease infinite}
+.ticker-text{overflow:hidden;white-space:nowrap;flex:1}
+.ticker-inner{animation:tickerScroll 16s linear infinite;display:inline-block}
+@keyframes tickerScroll{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
+.page{position:relative;z-index:1;max-width:1160px;margin:0 auto;padding:2rem 1.5rem 6rem;display:none;opacity:0}
+.page.visible{display:block;animation:fadeIn .5s ease .4s forwards}
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:1.5rem}
+.logo-title{font-family:'Playfair Display',serif;font-size:clamp(22px,4vw,30px);font-weight:600}
+.logo-title span{color:var(--accent)}
+.logo-sub{font-size:13px;color:var(--muted)}
+.user-badge{background:var(--surface2);padding:8px 16px;border-radius:12px;border:1px solid var(--border);font-size:13px;display:flex;align-items:center;gap:8px}
+.user-badge span{color:var(--accent);font-weight:500}
+.stats-bar{display:flex;gap:12px;margin-bottom:1.5rem;flex-wrap:wrap}
+.stat-chip{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 16px;flex:1;min-width:120px;position:relative;overflow:hidden}
+.stat-chip::after{content:'';position:absolute;bottom:0;left:0;height:2px;background:var(--chip-color,var(--accent));width:var(--chip-pct,50%);transition:width 1s ease}
+.stat-chip-val{font-size:22px;font-weight:600;color:var(--chip-color,var(--accent))}
+.stat-chip-lbl{font-size:11px;color:var(--muted);margin-top:2px}
+.stat-chip-trend{font-size:10px;margin-top:4px}
+.form-input{width:100%;padding:12px 16px;background:rgba(0,0,0,.2);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'Outfit',sans-serif;font-size:14px;outline:none;transition:all .2s}
+.form-input:focus{border-color:var(--accent);background:rgba(255,255,255,.03)}
+.btn-primary{width:100%;padding:12px;background:var(--accent);color:#0f1117;font-family:'Outfit',sans-serif;font-size:15px;font-weight:600;border:none;border-radius:12px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.btn-primary:hover:not(:disabled){background:var(--accent-hover);transform:translateY(-2px);box-shadow:0 4px 12px rgba(201,169,110,.3)}
+.btn-primary:disabled{opacity:.3;cursor:not-allowed}
+.panel{background:var(--surface);backdrop-filter:blur(10px);border:1px solid var(--border);border-radius:16px;padding:1.5rem}
+.panel-title{font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-size:14px}
+.floor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;max-width:900px;margin:0 auto}
+.floor-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem 1rem;text-align:center;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.floor-card:hover{border-color:var(--accent);transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.fc-num{font-family:'Playfair Display',serif;font-size:38px;font-weight:600;color:var(--accent)}
+.fc-name{font-size:13px;color:var(--muted);margin-top:4px}
+.fc-heat-bar{margin-top:10px;height:4px;border-radius:2px;background:rgba(255,255,255,.05);overflow:hidden}
+.fc-heat-fill{height:100%;border-radius:2px;transition:width 1s ease}
+.fc-open{font-size:12px;margin-top:6px}
+.fc-vibe{font-size:11px;margin-top:4px;color:var(--muted)}
+.main-layout{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;margin-top:1.5rem}
+@media(max-width:820px){.main-layout{grid-template-columns:1fr}}
+.map-wrapper{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1rem;overflow-x:auto;position:relative}
+.floor-svg{width:100%;min-width:500px;display:block;filter:drop-shadow(0 10px 20px rgba(0,0,0,.3))}
+.map-toolbar{display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+.map-tool-btn{padding:5px 12px;font-size:12px;border-radius:8px;cursor:pointer;border:1px solid var(--border);background:rgba(0,0,0,.2);color:var(--muted);font-family:'Outfit',sans-serif;transition:all .2s}
+.map-tool-btn:hover{border-color:var(--accent);color:var(--accent)}
+.map-tool-btn.active{background:rgba(201,169,110,.1);border-color:var(--accent);color:var(--accent)}
+.legend{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.legend-dot{width:8px;height:8px;border-radius:2px}
+.seat-group{cursor:pointer}
+.seat-shape{transition:fill .2s,stroke .2s,stroke-width .2s,transform .3s cubic-bezier(.34,1.56,.64,1);transform-box:fill-box;transform-origin:center}
+.seat-group:not(.disabled):hover .seat-shape{filter:brightness(1.3);transform:scale(1.08) rotate(3deg)}
+@keyframes softPop{0%{transform:scale(1)}40%{transform:scale(.85)}80%{transform:scale(1.05)}100%{transform:scale(1)}}
+.pop-anim .seat-shape{animation:softPop .4s cubic-bezier(.175,.885,.32,1.275)}
+@keyframes svgRipple{0%{r:10px;opacity:1;stroke-width:4px}100%{r:80px;opacity:0;stroke-width:1px}}
+.seat-ripple-anim{animation:svgRipple .8s cubic-bezier(.1,.8,.3,1) forwards}
+.btn-ripple{position:absolute;border-radius:50%;transform:scale(0);animation:rippleAnim .6s linear;background:rgba(255,255,255,.4);pointer-events:none}
+@keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+.type-window .seat-shape{fill:var(--win-f);stroke:var(--win-s);stroke-width:1}
+.type-small .seat-shape{fill:var(--sm-f);stroke:var(--sm-s);stroke-width:1}
+.seat-group.disabled{cursor:not-allowed;opacity:.5}
+.seat-group.reserved .seat-shape{fill:var(--res-f)!important;stroke:var(--res-s)!important}
+.seat-group.mine .seat-shape{fill:var(--mine-f)!important;stroke:var(--mine-s)!important}
+.seat-group.selected .seat-shape{stroke:var(--sel-b)!important;stroke-width:2!important}
+.seat-group.waitlisted .seat-shape{fill:#1a1500!important;stroke:#aa8800!important}
+@keyframes radarPing{0%{stroke-width:1;stroke:#5588ee;filter:brightness(1)}50%{stroke-width:4;stroke:#fff;filter:brightness(2)}100%{stroke-width:1;stroke:#5588ee;filter:brightness(1)}}
+.locating .seat-shape{animation:radarPing .8s ease-in-out infinite;fill:#102a4a!important}
+/* SCRUBBER */
+.scrubber-wrap{margin-top:14px;padding-top:10px;border-top:1px solid var(--border)}
+.scrubber-track{position:relative;height:6px;background:rgba(255,255,255,.06);border-radius:3px;margin:8px 0 4px;cursor:pointer}
+.scrubber-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#3a7bd5,#c9a96e,#ef5350);transition:width .05s}
+.scrubber-thumb{position:absolute;top:50%;width:14px;height:14px;background:var(--accent);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px rgba(201,169,110,.6);cursor:grab;transition:left .05s}
+.scrubber-thumb:active{cursor:grabbing}
+.scrubber-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--muted)}
+.scrubber-time-display{font-size:13px;font-weight:600;color:var(--accent);display:flex;align-items:center;gap:8px}
+.scrubber-live-badge{font-size:10px;background:rgba(76,175,130,.15);color:#4caf82;border:1px solid rgba(76,175,130,.3);border-radius:4px;padding:2px 6px}
+/* TOOLTIP */
+.smart-tooltip{position:absolute;background:rgba(15,17,23,.95);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text);pointer-events:none;z-index:1000;box-shadow:0 8px 16px rgba(0,0,0,.5);display:none;opacity:0;transition:opacity .2s;transform:translate(-50%,-120%)}
+.smart-tooltip.show{display:block;opacity:1}
+.tt-title{font-weight:600;color:var(--accent);margin-bottom:3px;font-size:13px}
+.tt-vibe{color:var(--muted);font-size:11px}
+.tt-heat{font-size:11px;margin-top:3px}
+/* BEST TIME CHART */
+.best-time-chart{margin-top:12px}
+.btc-bars{display:flex;align-items:flex-end;gap:3px;height:50px}
+.btc-bar{flex:1;border-radius:3px 3px 0 0;position:relative;cursor:default;transition:filter .2s}
+.btc-bar:hover{filter:brightness(1.3)}
+.btc-labels{display:flex;gap:3px}
+.btc-label{flex:1;text-align:center;font-size:9px;color:var(--muted);margin-top:4px}
+.btc-now-marker{position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:6px;height:6px;background:var(--accent);border-radius:50%}
+/* SLOT GRID */
+.slot-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:1rem 0}
+.slot-btn{padding:8px 4px;font-family:'Outfit',sans-serif;font-size:12px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,.2);color:var(--muted);cursor:pointer;transition:all .15s;position:relative}
+.slot-btn:hover:not(.taken){border-color:var(--accent);color:var(--accent)}
+.slot-btn.sel{background:rgba(201,169,110,.1);border-color:var(--accent);color:var(--accent);font-weight:600}
+.slot-btn.taken{background:rgba(255,0,0,.05);border-color:rgba(255,0,0,.2);color:rgba(255,0,0,.4);cursor:not-allowed}
+.slot-btn.mine-slot{background:rgba(85,136,238,.1);border-color:var(--mine-s);color:#5588ee}
+.slot-btn.wl-slot{background:rgba(180,140,0,.08);border-color:rgba(180,140,0,.3);color:#ccaa00;cursor:pointer}
+.wl-badge{position:absolute;top:-6px;right:-4px;background:#aa8800;color:#000;font-size:8px;border-radius:4px;padding:1px 4px;font-weight:700}
+/* WAITLIST */
+.waitlist-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border);font-size:12px}
+.wl-pos{width:20px;height:20px;border-radius:50%;background:rgba(201,169,110,.15);border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--accent);flex-shrink:0}
+.wl-cancel{font-size:10px;color:#c05555;cursor:pointer;border:1px solid #5c2020;border-radius:4px;padding:2px 6px;background:none;font-family:'Outfit',sans-serif}
+/* SESSION PLANNER */
+.planner-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.planner-result{margin-top:10px;background:rgba(0,0,0,.2);border-radius:8px;padding:10px;font-size:12px;line-height:1.8;display:none}
+.planner-result.show{display:block;animation:floatIn .3s ease}
+.planner-slot-tag{display:inline-block;background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.3);border-radius:4px;padding:1px 6px;font-size:11px;color:var(--accent);margin:2px}
+/* VIBE VOTING */
+.vibe-opts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.vibe-btn{flex:1;min-width:56px;padding:8px 4px;border:1px solid var(--border);border-radius:10px;background:rgba(0,0,0,.2);cursor:pointer;font-family:'Outfit',sans-serif;font-size:20px;text-align:center;transition:all .2s;position:relative}
+.vibe-btn:hover{border-color:var(--accent);transform:scale(1.08)}
+.vibe-btn.voted{border-color:var(--accent);background:rgba(201,169,110,.1)}
+.vibe-btn.voted::after{content:attr(data-pct);position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--accent);white-space:nowrap}
+.vibe-label{font-size:9px;color:var(--muted);margin-top:2px}
+.vibe-bar-wrap{margin-top:20px;display:none}
+.vibe-bar-wrap.show{display:block}
+.vibe-bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px}
+.vibe-bar-track{flex:1;height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
+.vibe-bar-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .6s ease}
+/* ACTIVITY FEED */
+.activity-feed{max-height:120px;overflow:hidden;position:relative}
+.activity-feed::after{content:'';position:absolute;bottom:0;left:0;right:0;height:30px;background:linear-gradient(transparent,rgba(24,28,38,.9));pointer-events:none}
+.activity-item{font-size:11px;color:var(--muted);padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);display:flex;align-items:center;gap:6px;animation:slideInAct .4s ease}
+@keyframes slideInAct{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.act-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+/* NOISE METER */
+.noise-meter{display:flex;align-items:center;gap:8px;margin-top:10px}
+.noise-bars{display:flex;gap:2px;align-items:flex-end;height:22px}
+.noise-bar{width:5px;border-radius:2px;background:var(--border);transition:height .3s ease,background .3s ease}
+/* CHECK-IN TIMER */
+.checkin-timer{background:rgba(0,0,0,.2);border-radius:8px;padding:6px 10px;font-size:11px;margin-top:4px;display:flex;align-items:center;gap:8px}
+.timer-ring{width:26px;height:26px;flex-shrink:0}
+.timer-arc{fill:none;stroke:rgba(76,175,130,.2);stroke-width:3}
+.timer-prog{fill:none;stroke:#4caf82;stroke-width:3;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .9s linear}
+/* TOAST */
+.toast-container{position:fixed;top:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:rgba(20,24,34,.95);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:12px;padding:12px 16px;font-size:13px;min-width:240px;max-width:300px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:all;animation:toastIn .4s cubic-bezier(.2,.8,.2,1);border-left-width:3px}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+.toast.out{animation:toastOut .3s ease forwards}
+@keyframes toastOut{to{opacity:0;transform:translateX(40px)}}
+.toast-title{font-weight:600;margin-bottom:3px}
+.toast-body{font-size:11px;color:var(--muted)}
+.toast-action{margin-top:8px}
+.toast-action button{font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--accent);background:rgba(201,169,110,.1);color:var(--accent);cursor:pointer;font-family:'Outfit',sans-serif}
+.b-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border)}
+.b-locate{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;transition:.2s}
+.b-locate:hover{background:rgba(85,136,238,.2);border-color:#5588ee;color:#5588ee}
+@keyframes floatIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.success-pulse{animation:successPop .4s ease forwards}
+@keyframes successPop{50%{transform:scale(1.05);background:#4caf82;color:#fff}100%{transform:scale(1);background:var(--surface2);color:#4caf82;border-color:#4caf82}}
+</style>
+</head>
+<body>
+<div class="toast-container" id="toastContainer"></div>
+
+<div id="introScreen">
+  <div class="glass-card">
+    <div class="intro-title">Periyar <span>Library</span></div>
+    <div class="intro-desc">Welcome to the central study hub. Reserve your focused workspace instantly.</div>
+    <div class="capacity-ring">
+      <svg class="cap-svg" viewBox="0 0 120 120">
+        <circle class="cap-bg" cx="60" cy="60" r="54"/>
+        <circle class="cap-fill" id="capCircle" cx="60" cy="60" r="54" stroke-dasharray="339.3" stroke-dashoffset="339.3"/>
+      </svg>
+      <div class="cap-inner"><div class="cap-val" id="capVal">—</div><div class="cap-lbl">Full Today</div></div>
+    </div>
+    <div class="live-ticker" style="margin-bottom:12px">
+      <div class="live-dot"></div>
+      <div class="ticker-text"><span class="ticker-inner" id="tickerText">Loading…</span></div>
+    </div>
+    <div class="intro-form">
+      <input type="text" id="loginName" class="form-input" placeholder="Full Name"/>
+      <input type="text" id="loginReg" class="form-input" placeholder="Registration No. (e.g. 24BCE1001)"/>
+      <button class="btn-primary" id="enterBtn" onclick="enterLibrary()" disabled>Find My Zone</button>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="mainApp">
+  <div class="topbar">
+    <div><div class="logo-title">Periyar <span>Library</span></div><div class="logo-sub" id="floorSubtitle">Select your floor to begin</div></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <div class="user-badge" id="userBadge"></div>
+      <input type="date" id="datePicker" class="form-input" style="width:auto;padding:8px 12px" onchange="onDateChange()"/>
+    </div>
+  </div>
+  <div class="stats-bar" id="statsBar"></div>
+
+  <div id="floorScreen">
+    <div style="font-size:13px;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:8px">
+      <span style="width:8px;height:8px;background:#4caf82;border-radius:50%;display:inline-block;animation:pulse 1.5s ease infinite"></span>
+      Live floor occupancy · Vibe shown from student votes
+    </div>
+    <div class="floor-grid" id="floorGrid"></div>
+  </div>
+
+  <div id="bookingScreen" style="display:none">
+    <button class="b-locate" style="margin-bottom:1rem" onclick="goBack()">&#8592; Back to Lobby</button>
+    <div class="main-layout">
+      <div>
+        <div class="map-wrapper" id="mapWrapper">
+          <div class="map-toolbar">
+            <button class="map-tool-btn active" id="btnNormal" onclick="setView('normal')">Normal</button>
+            <button class="map-tool-btn" id="btnHeat" onclick="setView('heatmap')">🔥 Heatmap</button>
+            <button class="map-tool-btn" id="btnCrowd" onclick="setView('crowd')">👤 Flow</button>
+            <div class="legend" id="mapLegend">
+              <div class="legend-item"><div class="legend-dot" style="background:#3a7bd5"></div>Window</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#2e7d52"></div>Open</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#7a2020"></div>Taken</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#2255aa"></div>Mine</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#aa8800"></div>Waitlist</div>
+            </div>
+          </div>
+          <svg class="floor-svg" id="floorSvg" viewBox="0 0 620 490" onmousemove="moveTooltip(event)" onmouseleave="hideTooltip()"></svg>
+          <div id="smartTooltip" class="smart-tooltip"></div>
+          <div class="scrubber-wrap">
+            <div class="scrubber-time-display">
+              <span id="scrubberLabel">Live View</span>
+              <span class="scrubber-live-badge" id="scrubberBadge">● LIVE</span>
+            </div>
+            <div class="scrubber-track" id="scrubberTrack">
+              <div class="scrubber-fill" id="scrubberFill" style="width:0%"></div>
+              <div class="scrubber-thumb" id="scrubberThumb" style="left:0%"></div>
+            </div>
+            <div class="scrubber-labels"><span>8 AM</span><span>10</span><span>12 PM</span><span>2</span><span>4</span><span>6 PM</span></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:16px">
+          <div class="panel-title">⏱ Best Time — Floor <span id="btcFloor" style="color:var(--accent)"></span>
+            <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:auto">Predicted load</span>
+          </div>
+          <div class="best-time-chart">
+            <div class="btc-bars" id="btcBars"></div>
+            <div class="btc-labels" id="btcLabels"></div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px" id="btcRecommend"></div>
+        </div>
+
+        <div class="panel" style="margin-top:16px">
+          <div class="panel-title">📅 Study Session Planner</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Tell me how long you need — I'll find a free continuous block.</div>
+          <div class="planner-grid">
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Duration</div>
+              <select id="plannerDuration" class="form-input" style="padding:8px 10px;font-size:13px">
+                <option value="1">1 hour</option><option value="2" selected>2 hours</option>
+                <option value="3">3 hours</option><option value="4">4 hours</option><option value="5">5 hours</option>
+              </select>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Earliest start</div>
+              <select id="plannerStart" class="form-input" style="padding:8px 10px;font-size:13px">
+                <option value="0">8 AM</option><option value="1">9 AM</option><option value="2">10 AM</option>
+                <option value="3">11 AM</option><option value="4">12 PM</option><option value="5">1 PM</option>
+                <option value="6">2 PM</option><option value="7">3 PM</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn-primary" style="margin-top:4px" onclick="runPlanner()">Find My Block 🔍</button>
+          <div class="planner-result" id="plannerResult"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+
+        <div class="panel" id="bookingPanel" style="display:none">
+          <div class="panel-title">Reserve Slot</div>
+          <div style="font-size:13px;color:var(--muted);background:rgba(0,0,0,.2);padding:8px;border-radius:8px" id="bookingFor"></div>
+          <div class="slot-grid" id="slotGrid"></div>
+          <button class="btn-primary" id="confirmBtn" onclick="confirmBooking(event)" disabled>Confirm Booking</button>
+          <div style="margin-top:8px;text-align:center;font-size:11px;color:var(--muted)" id="waitlistHint"></div>
+        </div>
+
+        <div class="panel" id="waitlistPanel" style="display:none">
+          <div class="panel-title">⏳ My Waitlist
+            <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:auto">Auto-claimed when open</span>
+          </div>
+          <div id="waitlistList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">🔊 Ambient Noise</div>
+          <div style="font-size:12px;color:var(--muted)" id="noiseDesc">Measuring…</div>
+          <div class="noise-meter">
+            <div class="noise-bars" id="noiseBars">
+              <div class="noise-bar" style="height:8px"></div><div class="noise-bar" style="height:12px"></div>
+              <div class="noise-bar" style="height:16px"></div><div class="noise-bar" style="height:10px"></div>
+              <div class="noise-bar" style="height:14px"></div><div class="noise-bar" style="height:8px"></div>
+              <div class="noise-bar" style="height:18px"></div><div class="noise-bar" style="height:10px"></div>
+            </div>
+            <div style="font-size:20px;font-weight:600" id="noiseLevel">—</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">😶‍🌫️ Floor Vibe Check
+            <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:auto" id="vibeTotalVotes"></span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">How's the atmosphere right now?</div>
+          <div class="vibe-opts" id="vibeOpts"></div>
+          <div class="vibe-bar-wrap" id="vibeBarWrap" style="margin-top:22px"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span style="width:6px;height:6px;background:#4caf82;border-radius:50%;display:inline-block;animation:pulse 1.5s ease infinite"></span>
+            Live Activity
+          </div>
+          <div class="activity-feed" id="activityFeed"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">My Workspaces</div>
+          <div id="myBookingsList"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const FLOOR_NAMES=['Ground Floor','First Floor','Second Floor','Third Floor','Fourth Floor','Fifth Floor','Sixth Floor'];
+const SLOTS=['8–9 AM','9–10 AM','10–11 AM','11–12 PM','12–1 PM','1–2 PM','2–3 PM','3–4 PM','4–5 PM','5–6 PM'];
+const SLOT_HOURS=[8,9,10,11,12,13,14,15,16,17];
+const VIBES=[{e:'🤫',l:'Silent'},{e:'🙂',l:'Chill'},{e:'🔥',l:'Buzzing'},{e:'🎧',l:'Focus'},{e:'📢',l:'Loud'}];
+const NAMES=['Aditya K.','Priya R.','Rahul M.','Sneha V.','Karthik S.','Divya L.','Arjun P.','Meera N.','Vikram B.','Ananya T.'];
+
+let currentUser={name:'',reg:''};
+let bookings={},myBookings=[],waitlist=[],vibeVotes={},myVibeVote={};
+let currentFloor=null,selectedSeatId=null,selectedSlot=null,selectedDate=new Date().toISOString().slice(0,10);
+let locatingTimer=null,viewMode='normal',noiseTimer=null,scrubberSlot=null,activeTimers={};
+let globalOcc=0,floorOcc={};
+
+// ── BOOT ──
+(function(){
+  globalOcc=40+Math.floor(Math.random()*45);
+  for(let f=1;f<=7;f++){
+    floorOcc[f]=Math.max(10,Math.min(95,globalOcc+(Math.random()*40-20)));
+  }
+  const circ=document.getElementById('capCircle'),capVal=document.getElementById('capVal');
+  capVal.textContent=globalOcc+'%';
+  setTimeout(()=>{
+    const off=339.3-(globalOcc/100)*339.3;
+    const col=globalOcc>75?'#ef5350':globalOcc>55?'#ffb300':'#4caf82';
+    circ.style.strokeDashoffset=off;circ.style.stroke=col;capVal.style.color=col;
+  },300);
+  const evts=[
+    'Floor 3 quietest — '+(100-Math.round(floorOcc[3]))+'% free',
+    (Math.floor(Math.random()*8)+2)+' students just checked in',
+    'Window seats on Floor 5 almost gone!',
+    NAMES[Math.floor(Math.random()*NAMES.length)]+' reserved a window seat'
+  ];
+  document.getElementById('tickerText').textContent=evts.join('   •   ');
+  for(let f=1;f<=7;f++){
+    vibeVotes[f]={};
+    VIBES.forEach((_,i)=>{ vibeVotes[f][i]=Math.floor(Math.random()*30); });
+  }
+})();
+
+document.getElementById('loginName').addEventListener('input',checkLogin);
+document.getElementById('loginReg').addEventListener('input',checkLogin);
+function checkLogin(){
+  const n=document.getElementById('loginName').value.trim(),r=document.getElementById('loginReg').value.trim();
+  document.getElementById('enterBtn').disabled=!(n.length>2&&r.length>4);
+}
+
+function enterLibrary(){
+  currentUser.name=document.getElementById('loginName').value.trim();
+  currentUser.reg=document.getElementById('loginReg').value.trim();
+  document.getElementById('userBadge').innerHTML='Student: <span>'+currentUser.name+'</span>';
+  document.getElementById('datePicker').value=selectedDate;
+  document.getElementById('introScreen').classList.add('slide-up');
+  setTimeout(()=>{
+    document.getElementById('mainApp').classList.add('visible');
+    seedData();renderStatsBar();renderFloorGrid();startActivityFeed();
+  },400);
+}
+
+// ── LAYOUT GENERATOR ──
+function makeLayout(){
+  const seats=[],tables=[],shelves=[
+    {x:450,y:55,w:60,h:90},{x:450,y:195,w:60,h:90},{x:450,y:335,w:60,h:90}
+  ];
+  [55,125,195,265,335,405].forEach((y,i)=>{
+    seats.push({id:'LW'+(i+1),type:'window',x:40,y:y,w:22,h:28,vibe:'☀️ Nat. Light • 🔌 Power',zone:'left-window'});
+    seats.push({id:'RW'+(i+1),type:'window',x:555,y:y,w:22,h:28,vibe:'☀️ Nat. Light • 🔌 Power',zone:'right-window'});
+  });
+  let tc=1;
+  [70,170,270,370].forEach(ty=>{
+    [120,225,330].forEach(tx=>{
+      const tl='T'+tc;
+      const zone=tx<230?'left-center':tx<290?'center':'right-center';
+      tables.push({label:tl,tx:tx,ty:ty,tw:70,th:30});
+      [{dx:8,dy:-16},{dx:42,dy:-16},{dx:8,dy:32},{dx:42,dy:32}].forEach((d,j)=>{
+        seats.push({id:tl+'ABCD'[j],type:'small',x:tx+d.dx,y:ty+d.dy,w:20,h:14,vibe:'🤫 Focus Zone',zone:zone});
+      });
+      tc++;
+    });
+  });
+  return {seats,tables,shelves};
+}
+
+// ── BOOKING KEY HELPERS ──
+function bKey(d,f,s,sl){return d+'|'+f+'|'+s+'|'+sl;}
+function isBooked(id,sl){return !!bookings[bKey(selectedDate,currentFloor,id,sl)];}
+function isMine(id,sl){const k=bKey(selectedDate,currentFloor,id,sl);return !!(bookings[k]&&bookings[k].mine);}
+function seatHasAny(id){return SLOTS.some(s=>isBooked(id,s));}
+function seatHasMine(id){return SLOTS.some(s=>isMine(id,s));}
+function isWL(id,sl){return waitlist.some(w=>w.seatId===id&&w.slot===sl&&w.floor===currentFloor);}
+function seatHasWL(id){return waitlist.some(w=>w.seatId===id&&w.floor===currentFloor);}
+
+// ── SEED DATA (fixed: proper nested forEach closure) ──
+function seedData(){
+  const d=selectedDate;
+  for(let f=1;f<=7;f++){
+    const t=floorOcc[f]/100;
+    const {seats}=makeLayout();
+    seats.forEach(function(s){
+      if(Math.random()<t*0.55){
+        const n=Math.floor(Math.random()*3)+1;
+        const shuffled=[...SLOTS].sort(()=>Math.random()-0.5).slice(0,n);
+        shuffled.forEach(function(sl){
+          bookings[bKey(d,f,s.id,sl)]={mine:false};
+        });
+      }
+    });
+  }
+}
+
+// ── STATS BAR ──
+function renderStatsBar(){
+  const {seats}=makeLayout();
+  const q=Object.entries(floorOcc).sort((a,b)=>a[1]-b[1])[0];
+  const b=Object.entries(floorOcc).sort((a,b)=>b[1]-a[1])[0];
+  const chips=[
+    {val:globalOcc+'%',lbl:'Overall Occupancy',pct:globalOcc,color:globalOcc>75?'#ef5350':globalOcc>55?'#ffb300':'#4caf82',trend:'▲ Randomised per session'},
+    {val:'0'+q[0],lbl:'Quietest Floor',pct:100-q[1],color:'#4caf82',trend:Math.round(100-q[1])+'% seats free'},
+    {val:'0'+b[0],lbl:'Busiest Floor',pct:b[1],color:'#ef5350',trend:Math.round(b[1])+'% full'},
+    {val:seats.length+'',lbl:'Seats Per Floor',pct:100,color:'var(--accent)',trend:'Fixed layout'},
+  ];
+  document.getElementById('statsBar').innerHTML=chips.map(c=>'<div class="stat-chip" style="--chip-color:'+c.color+';--chip-pct:'+c.pct+'%"><div class="stat-chip-val">'+c.val+'</div><div class="stat-chip-lbl">'+c.lbl+'</div><div class="stat-chip-trend" style="color:'+c.color+'">'+c.trend+'</div></div>').join('');
+}
+
+function hc(pct){return pct<33?{bar:'#4caf82',text:'#4caf82'}:pct<66?{bar:'#ffb300',text:'#ffb300'}:{bar:'#ef5350',text:'#ef5350'};}
+
+// ── FLOOR GRID ──
+function renderFloorGrid(){
+  document.getElementById('floorGrid').innerHTML=FLOOR_NAMES.map((name,i)=>{
+    const f=i+1,occ=Math.round(floorOcc[f]),h=hc(occ),{seats}=makeLayout();
+    const reserved=seats.filter(s=>SLOTS.some(sl=>!!bookings[bKey(selectedDate,f,s.id,sl)])).length;
+    const tv=Object.values(vibeVotes[f]||{}).reduce((a,b)=>a+b,0);
+    const topV=tv?Object.entries(vibeVotes[f]).sort((a,b)=>b[1]-a[1])[0][0]:null;
+    return '<div class="floor-card" onclick="selectFloor('+f+')">'
+      +'<div class="fc-num">0'+f+'</div>'
+      +'<div class="fc-name">'+name+'</div>'
+      +'<div class="fc-heat-bar"><div class="fc-heat-fill" style="width:'+occ+'%;background:'+h.bar+'"></div></div>'
+      +'<div class="fc-open" style="color:'+h.text+'">'+(seats.length-reserved)+' Open · '+occ+'% Full</div>'
+      +'<div class="fc-vibe">Vibe: '+(topV!==null?VIBES[topV].e:'—')+'</div>'
+      +'</div>';
+  }).join('');
+}
+
+// ── FLOOR SELECTION ──
+function selectFloor(f){
+  currentFloor=f;selectedSeatId=null;selectedSlot=null;scrubberSlot=null;
+  document.getElementById('floorScreen').style.display='none';
+  document.getElementById('bookingScreen').style.display='block';
+  document.getElementById('floorSubtitle').innerText='Floor '+f+' — '+FLOOR_NAMES[f-1];
+  document.getElementById('btcFloor').textContent=f;
+  renderMap();renderMyBookings();renderBestTimeChart();renderNoiseMeter();renderVibeVoting();renderWaitlistPanel();initScrubber();
+  document.getElementById('bookingPanel').style.display='none';
+}
+
+function goBack(){
+  document.getElementById('bookingScreen').style.display='none';
+  document.getElementById('floorScreen').style.display='block';
+  document.getElementById('floorSubtitle').innerText='Select your floor to begin';
+  renderFloorGrid();
+}
+
+function setView(mode){
+  viewMode=mode;
+  document.querySelectorAll('.map-tool-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('btn'+mode.charAt(0).toUpperCase()+mode.slice(1)).classList.add('active');
+  const leg=document.getElementById('mapLegend');
+  if(mode==='heatmap'){
+    leg.innerHTML='<div class="legend-item"><div class="legend-dot" style="background:#4caf82"></div>Low</div><div class="legend-item"><div class="legend-dot" style="background:#ffb300"></div>Mid</div><div class="legend-item"><div class="legend-dot" style="background:#ef5350"></div>High</div>';
+  } else if(mode==='crowd'){
+    leg.innerHTML='<div class="legend-item" style="font-size:11px;color:var(--muted)">Arrow size = crowd pressure</div>';
+  } else {
+    leg.innerHTML='<div class="legend-item"><div class="legend-dot" style="background:#3a7bd5"></div>Window</div><div class="legend-item"><div class="legend-dot" style="background:#2e7d52"></div>Open</div><div class="legend-item"><div class="legend-dot" style="background:#7a2020"></div>Taken</div><div class="legend-item"><div class="legend-dot" style="background:#2255aa"></div>Mine</div><div class="legend-item"><div class="legend-dot" style="background:#aa8800"></div>Waitlist</div>';
+  }
+  renderMap();
+}
+
+// ── HEATMAP HELPERS ──
+function getZH(zone,seats){const zs=seats.filter(s=>s.zone===zone);return zs.length?zs.filter(s=>seatHasAny(s.id)).length/zs.length:0;}
+function hRGBA(h,a){a=a||0.45;const r=Math.round(h*239+(1-h)*30),g=Math.round((1-h)*179+h*30),b=Math.round((1-h)*80);return 'rgba('+r+','+g+','+b+','+a+')';}
+function hCol(h){return h>0.6?'#ef5350':h>0.3?'#ffb300':'#4caf82';}
+
+// ── MAP RENDER ──
+function renderMap(){
+  const {seats,tables,shelves}=makeLayout();
+  const zh={};
+  ['left-window','right-window','left-center','center','right-center'].forEach(z=>{zh[z]=getZH(z,seats);});
+
+  let html='<defs><filter id="blur8"><feGaussianBlur stdDeviation="8"/></filter></defs>'
+    +'<rect x="20" y="20" width="580" height="450" rx="10" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="2"/>'
+    +'<text x="15" y="245" transform="rotate(-90 15,245)" font-family="Outfit,sans-serif" font-size="12" fill="#3a4060" letter-spacing=".2em">WINDOW</text>'
+    +'<text x="600" y="245" transform="rotate(90 600,245)" font-family="Outfit,sans-serif" font-size="12" fill="#3a4060" letter-spacing=".2em">WINDOW</text>'
+    +'<line x1="425" y1="20" x2="425" y2="470" stroke="rgba(255,255,255,.05)" stroke-width="2" stroke-dasharray="5 6"/>';
+
+  html+=shelves.map(s=>'<rect x="'+s.x+'" y="'+s.y+'" width="'+s.w+'" height="'+s.h+'" fill="rgba(0,0,0,.3)" stroke="#2c3248" rx="4"/><text x="'+(s.x+s.w/2)+'" y="'+(s.y+s.h/2)+'" text-anchor="middle" font-size="10" fill="#3a4060">Bookshelf</text>').join('');
+  html+=tables.map(t=>'<rect x="'+t.tx+'" y="'+t.ty+'" width="'+t.tw+'" height="'+t.th+'" rx="5" fill="rgba(0,0,0,.3)" stroke="#2c3248"/><text x="'+(t.tx+t.tw/2)+'" y="'+(t.ty+t.th/2+3)+'" text-anchor="middle" font-size="9" fill="#3a4060">'+t.label+'</text>').join('');
+
+  if(viewMode==='heatmap'){
+    html+='<rect x="30" y="30" width="50" height="430" fill="'+hRGBA(zh['left-window'])+'" rx="6" filter="url(#blur8)"/>';
+    html+='<rect x="540" y="30" width="50" height="430" fill="'+hRGBA(zh['right-window'])+'" rx="6" filter="url(#blur8)"/>';
+    [{z:'left-center',x:90,w:100},{z:'center',x:200,w:100},{z:'right-center',x:305,w:110}].forEach(function(xz){
+      html+='<rect x="'+xz.x+'" y="40" width="'+xz.w+'" height="420" fill="'+hRGBA(zh[xz.z],0.5)+'" rx="8" filter="url(#blur8)"/>';
+    });
+    html+='<defs><linearGradient id="hg" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#4caf82"/><stop offset="50%" stop-color="#ffb300"/><stop offset="100%" stop-color="#ef5350"/></linearGradient></defs>'
+      +'<rect x="590" y="160" width="8" height="150" fill="url(#hg)" rx="4"/>'
+      +'<text x="602" y="165" font-size="9" fill="#8b95b8">High</text>'
+      +'<text x="602" y="240" font-size="9" fill="#8b95b8">Mid</text>'
+      +'<text x="602" y="313" font-size="9" fill="#8b95b8">Low</text>';
+  }
+
+  if(viewMode==='crowd'){
+    var arrows=[
+      {x:65,y:100,dx:0,dy:1,z:'left-window'},{x:65,y:270,dx:0,dy:1,z:'left-window'},
+      {x:560,y:150,dx:0,dy:1,z:'right-window'},{x:560,y:320,dx:0,dy:1,z:'right-window'},
+      {x:165,y:240,dx:1,dy:0,z:'left-center'},{x:265,y:160,dx:0,dy:-1,z:'center'},{x:370,y:340,dx:0,dy:1,z:'right-center'}
+    ];
+    arrows.forEach(function(a){
+      var h=zh[a.z],al=0.2+h*0.7,len=14+h*16,ex=a.x+a.dx*len,ey=a.y+a.dy*len;
+      html+='<g opacity="'+al+'"><line x1="'+a.x+'" y1="'+a.y+'" x2="'+ex+'" y2="'+ey+'" stroke="#c9a96e" stroke-width="'+(1+h*2)+'" stroke-linecap="round"/>'
+        +'<polygon points="'+ex+','+ey+' '+(ex-a.dy*4-a.dx*6)+','+(ey+a.dx*4-a.dy*6)+' '+(ex+a.dy*4-a.dx*6)+','+(ey-a.dx*4-a.dy*6)+'" fill="#c9a96e"/></g>';
+    });
+    var oh=Object.values(zh).reduce(function(a,b){return a+b;},0)/5;
+    html+='<rect x="240" y="455" width="140" height="22" rx="6" fill="rgba(0,0,0,.5)"/>'
+      +'<text x="310" y="470" text-anchor="middle" font-size="11" fill="'+hCol(oh)+'" font-family="Outfit,sans-serif" letter-spacing=".1em">'+(oh>0.65?'CONGESTED':oh>0.4?'MODERATE':'CLEAR')+' TRAFFIC</text>';
+  }
+
+  if(scrubberSlot!==null){
+    html+='<rect x="20" y="20" width="580" height="450" rx="10" fill="rgba(0,50,120,.07)"/>'
+      +'<text x="310" y="480" text-anchor="middle" font-size="11" fill="rgba(201,169,110,.8)" font-family="Outfit,sans-serif">⏱ Snapshot: '+SLOTS[scrubberSlot]+'</text>';
+  }
+
+  seats.forEach(function(s){
+    var bookedNow,mineNow;
+    if(scrubberSlot!==null){bookedNow=isBooked(s.id,SLOTS[scrubberSlot]);mineNow=isMine(s.id,SLOTS[scrubberSlot]);}
+    else{bookedNow=seatHasAny(s.id);mineNow=seatHasMine(s.id);}
+    var isSel=s.id===selectedSeatId,wl=seatHasWL(s.id);
+    var cls=isSel?'selected':mineNow?'mine':(wl&&bookedNow)?'waitlisted':bookedNow?'reserved':'';
+    var dis=(bookedNow&&!mineNow&&!isSel)?'disabled':'';
+    var heat=SLOTS.filter(sl=>isBooked(s.id,sl)).length/SLOTS.length;
+    html+='<g class="seat-group type-'+s.type+' '+cls+' '+dis+'" id="svg-'+s.id+'" onclick="clickSeat(\''+s.id+'\')" onmouseenter="showTooltip(\''+s.id+'\',\''+s.vibe+'\','+heat.toFixed(2)+')">'
+      +'<rect class="seat-shape" x="'+s.x+'" y="'+s.y+'" width="'+s.w+'" height="'+s.h+'" rx="3"/>'
+      +'<text x="'+(s.x+s.w/2)+'" y="'+(s.y+s.h/2+1)+'" text-anchor="middle" dominant-baseline="central" font-size="7" fill="rgba(255,255,255,.6)" pointer-events="none">'+s.id+'</text>'
+      +'</g>';
+  });
+
+  document.getElementById('floorSvg').innerHTML=html;
+}
+
+// ── TOOLTIP ──
+var svgWrapper=document.getElementById('mapWrapper');
+function showTooltip(id,vibe,heat){
+  var t=document.getElementById('smartTooltip');
+  var hl=heat>0.6?'🔴 High Demand':heat>0.3?'🟡 Moderate':'🟢 Quiet';
+  var bar=Array.from({length:10}).map(function(_,i){return '<div style="width:6px;height:6px;border-radius:1px;background:'+(i/10<heat?hCol(heat):'rgba(255,255,255,.1)')+'"></div>';}).join('');
+  var wlI=waitlist.find(function(w){return w.seatId===id&&w.floor===currentFloor;});
+  t.innerHTML='<div class="tt-title">Seat '+id+'</div><div class="tt-vibe">'+vibe+'</div><div class="tt-heat">'+hl+' <div style="display:flex;gap:2px;margin-top:3px">'+bar+'</div></div>'+(wlI?'<div style="font-size:10px;color:#ccaa00;margin-top:3px">⏳ You\'re on waitlist</div>':'');
+  t.classList.add('show');
+}
+function moveTooltip(e){var t=document.getElementById('smartTooltip'),r=svgWrapper.getBoundingClientRect();t.style.left=(e.clientX-r.left)+'px';t.style.top=(e.clientY-r.top)+'px';}
+function hideTooltip(){document.getElementById('smartTooltip').classList.remove('show');}
+
+// ── SEAT CLICK ──
+function clickSeat(id){
+  if(seatHasAny(id)&&!seatHasMine(id)&&!seatHasWL(id)) return;
+  selectedSeatId=id;selectedSlot=null;
+  renderMap();renderSlots();
+  var el=document.getElementById('svg-'+id);el.classList.remove('pop-anim');void el.offsetWidth;el.classList.add('pop-anim');
+  document.getElementById('bookingPanel').style.display='block';
+  document.getElementById('confirmBtn').disabled=true;
+  document.getElementById('bookingFor').innerHTML='Seat <strong>'+id+'</strong> — Floor '+currentFloor;
+  document.getElementById('waitlistHint').innerHTML='';
+}
+
+function renderSlots(){
+  document.getElementById('slotGrid').innerHTML=SLOTS.map(function(s){
+    var mine=isMine(selectedSeatId,s),taken=isBooked(selectedSeatId,s),wl=isWL(selectedSeatId,s);
+    var cls=mine?'mine-slot':wl?'wl-slot':taken?'taken':(s===selectedSlot?'sel':'');
+    var badge=wl&&!mine?'<span class="wl-badge">WL</span>':'';
+    var dis=taken&&!mine&&!wl?'disabled':'';
+    return '<button class="slot-btn '+cls+'" onclick="clickSlot(\''+s+'\')" '+dis+'>'+badge+s+'</button>';
+  }).join('');
+}
+
+function clickSlot(sl){
+  if(isMine(selectedSeatId,sl)) return;
+  if(isBooked(selectedSeatId,sl)&&!isWL(selectedSeatId,sl)){
+    document.getElementById('waitlistHint').innerHTML='<button onclick="joinWaitlist(\''+selectedSeatId+'\',\''+sl+'\')" style="background:rgba(180,140,0,.1);border:1px solid rgba(180,140,0,.3);color:#ccaa00;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;width:100%">⏳ Join Waitlist for '+sl+'</button>';
+    return;
+  }
+  selectedSlot=sl;renderSlots();
+  document.getElementById('confirmBtn').disabled=false;
+  document.getElementById('waitlistHint').innerHTML='';
+}
+
+function confirmBooking(event){
+  var btn=document.getElementById('confirmBtn');
+  var circle=document.createElement('span'),d=Math.max(btn.clientWidth,btn.clientHeight);
+  circle.style.width=circle.style.height=d+'px';
+  circle.style.left=(event.clientX-btn.getBoundingClientRect().left-d/2)+'px';
+  circle.style.top=(event.clientY-btn.getBoundingClientRect().top-d/2)+'px';
+  circle.classList.add('btn-ripple');btn.querySelector('.btn-ripple')&&btn.querySelector('.btn-ripple').remove();btn.appendChild(circle);
+  btn.innerText='Reserved! ✓';btn.classList.add('success-pulse');
+  var k=bKey(selectedDate,currentFloor,selectedSeatId,selectedSlot);
+  bookings[k]={mine:true};
+  myBookings.push({date:selectedDate,floor:currentFloor,seatId:selectedSeatId,slot:selectedSlot,key:k});
+  var sg=document.getElementById('svg-'+selectedSeatId),r=sg.querySelector('rect');
+  var cx=+r.getAttribute('x')+ +r.getAttribute('width')/2,cy=+r.getAttribute('y')+ +r.getAttribute('height')/2;
+  var svg=document.getElementById('floorSvg'),rc=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  rc.setAttribute('cx',cx);rc.setAttribute('cy',cy);rc.setAttribute('fill','none');rc.setAttribute('stroke','#4caf82');
+  rc.classList.add('seat-ripple-anim');svg.insertBefore(rc,sg);
+  pushActivity(currentUser.name+' reserved Seat '+selectedSeatId+' ('+selectedSlot+')','#4caf82');
+  showToast('✅ Booking Confirmed','Seat '+selectedSeatId+' · '+selectedSlot,'#4caf82');
+  startTimer(selectedSeatId,selectedSlot,k);
+  setTimeout(function(){
+    btn.innerText='Confirm Booking';btn.classList.remove('success-pulse');rc.remove();
+    selectedSlot=null;btn.disabled=true;renderMap();renderSlots();renderMyBookings();
+  },800);
+}
+
+// ── CHECK-IN TIMER ──
+function startTimer(seatId,slot,key){
+  var rem=15*60;
+  if(activeTimers[key]) clearInterval(activeTimers[key].interval);
+  var interval=setInterval(function(){
+    rem--;
+    if(rem<=0){clearInterval(interval);delete activeTimers[key];}
+    else{activeTimers[key].remaining=rem;}
+    renderMyBookings();
+  },1000);
+  activeTimers[key]={interval:interval,remaining:rem};
+}
+
+function renderMyBookings(){
+  var el=document.getElementById('myBookingsList');
+  var list=myBookings.filter(function(b){return b.date===selectedDate&&b.floor===currentFloor;});
+  if(!list.length){el.innerHTML='<div style="font-size:12px;color:var(--muted)">No workspaces reserved yet.</div>';return;}
+  var circ=2*Math.PI*10;
+  el.innerHTML=list.map(function(b){
+    var tmr=activeTimers[b.key];
+    var timerHtml=tmr?'<div class="checkin-timer">'
+      +'<svg class="timer-ring" viewBox="0 0 26 26">'
+      +'<circle class="timer-arc" cx="13" cy="13" r="10"/>'
+      +'<circle class="timer-prog" cx="13" cy="13" r="10" stroke-dasharray="'+circ+'" stroke-dashoffset="'+(circ*(1-tmr.remaining/(15*60)))+'" stroke="'+(tmr.remaining<120?'#ef5350':'#4caf82')+'"/>'
+      +'</svg>'
+      +'<span style="color:'+(tmr.remaining<120?'#ef5350':'#4caf82')+'">Check-in: '+Math.floor(tmr.remaining/60)+':'+String(tmr.remaining%60).padStart(2,'0')+'</span>'
+      +'</div>':'';
+    return '<div style="padding:10px 0;border-top:1px solid var(--border)">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center">'
+      +'<div><strong style="color:var(--accent);font-size:14px">'+b.seatId+'</strong><br><span style="font-size:11px;color:var(--muted)">'+b.slot+'</span></div>'
+      +'<div style="display:flex;gap:5px">'
+      +'<button class="b-locate" onclick="locateSeat(\''+b.seatId+'\')">Locate</button>'
+      +'<button class="b-locate" style="border-color:#5c2020;color:#c05555" onclick="cancelSlot(\''+b.key+'\',\''+b.seatId+'\',\''+b.slot+'\')">Drop</button>'
+      +'</div></div>'+timerHtml+'</div>';
+  }).join('');
+}
+
+function locateSeat(id){
+  if(locatingTimer) clearTimeout(locatingTimer);
+  document.querySelectorAll('.locating').forEach(function(el){el.classList.remove('locating');});
+  var el=document.getElementById('svg-'+id);
+  if(el){el.classList.add('locating');locatingTimer=setTimeout(function(){el.classList.remove('locating');},3000);}
+}
+
+function cancelSlot(k,seatId,slot){
+  if(activeTimers[k]){clearInterval(activeTimers[k].interval);delete activeTimers[k];}
+  delete bookings[k];myBookings=myBookings.filter(function(b){return b.key!==k;});
+  pushActivity('A seat on Floor '+currentFloor+' just opened up','#ffb300');
+  triggerWLNotification(seatId,slot);
+  renderMap();if(selectedSeatId) renderSlots();renderMyBookings();
+}
+
+function onDateChange(){
+  selectedDate=document.getElementById('datePicker').value;selectedSeatId=null;selectedSlot=null;
+  seedData();renderFloorGrid();
+  if(currentFloor){renderMap();renderMyBookings();renderBestTimeChart();}
+  document.getElementById('bookingPanel').style.display='none';
+}
+
+// ── WAITLIST ──
+function joinWaitlist(seatId,slot){
+  var k=bKey(selectedDate,currentFloor,seatId,slot);
+  if(waitlist.find(function(w){return w.key===k;})) return;
+  var pos=Math.floor(Math.random()*3)+1;
+  waitlist.push({floor:currentFloor,seatId:seatId,slot:slot,key:k,pos:pos,date:selectedDate});
+  renderSlots();renderWaitlistPanel();renderMap();
+  showToast('⏳ Waitlist Joined','You are #'+pos+' in queue for Seat '+seatId+' · '+slot,'#ccaa00');
+  pushActivity(currentUser.name+' joined waitlist for Seat '+seatId+' ('+slot+')','#ccaa00');
+  document.getElementById('waitlistHint').innerHTML='';
+  document.getElementById('waitlistPanel').style.display='block';
+}
+
+function renderWaitlistPanel(){
+  var panel=document.getElementById('waitlistPanel');
+  var myList=waitlist.filter(function(w){return w.floor===currentFloor&&w.date===selectedDate;});
+  if(!myList.length){panel.style.display='none';return;}
+  panel.style.display='block';
+  document.getElementById('waitlistList').innerHTML=myList.map(function(w){
+    return '<div class="waitlist-item">'
+      +'<div class="wl-pos">#'+w.pos+'</div>'
+      +'<div style="flex:1"><strong style="color:var(--accent)">'+w.seatId+'</strong> · '+w.slot
+      +'<div style="font-size:10px;color:var(--muted)">Auto-claimed when free</div></div>'
+      +'<button class="wl-cancel" onclick="leaveWL(\''+w.key+'\')">Leave</button>'
+      +'</div>';
+  }).join('');
+}
+
+function leaveWL(k){
+  waitlist=waitlist.filter(function(w){return w.key!==k;});
+  renderWaitlistPanel();renderMap();if(selectedSeatId) renderSlots();
+}
+
+function triggerWLNotification(seatId,slot){
+  var k=bKey(selectedDate,currentFloor,seatId,slot);
+  var wl=waitlist.find(function(w){return w.key===k;});if(!wl) return;
+  showToast('🔔 Seat Available!','Seat '+seatId+' · '+slot+' just opened. Tap to claim.','#c9a96e',function(){
+    bookings[k]={mine:true};
+    myBookings.push({date:selectedDate,floor:currentFloor,seatId:seatId,slot:slot,key:k});
+    waitlist=waitlist.filter(function(w){return w.key!==k;});
+    startTimer(seatId,slot,k);
+    renderWaitlistPanel();renderMap();renderMyBookings();
+    pushActivity(currentUser.name+' auto-claimed Seat '+seatId+' from waitlist','#4caf82');
+  },'Claim Now');
+}
+
+// ── TIME SCRUBBER ──
+function initScrubber(){
+  var track=document.getElementById('scrubberTrack'),thumb=document.getElementById('scrubberThumb'),fill=document.getElementById('scrubberFill'),label=document.getElementById('scrubberLabel'),badge=document.getElementById('scrubberBadge');
+  scrubberSlot=null;thumb.style.left='0%';fill.style.width='0%';label.textContent='Live View';badge.style.display='inline';
+  function upd(pct){
+    pct=Math.max(0,Math.min(1,pct));
+    var idx=Math.min(SLOTS.length-1,Math.floor(pct*SLOTS.length));
+    thumb.style.left=fill.style.width=(pct*100).toFixed(1)+'%';
+    if(pct<0.02){scrubberSlot=null;label.textContent='Live View';badge.style.display='inline';}
+    else{scrubberSlot=idx;label.textContent=SLOTS[idx];badge.style.display='none';}
+    renderMap();
+  }
+  function drag(startEvent){
+    var rect=track.getBoundingClientRect();
+    function mv(e){upd(((e.touches?e.touches[0].clientX:e.clientX)-rect.left)/rect.width);}
+    function up(){document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);document.removeEventListener('touchmove',mv);document.removeEventListener('touchend',up);}
+    document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);document.addEventListener('touchmove',mv);document.addEventListener('touchend',up);
+    upd(((startEvent.touches?startEvent.touches[0].clientX:startEvent.clientX)-rect.left)/rect.width);
+  }
+  track.onmousedown=drag;track.ontouchstart=drag;
+  thumb.onmousedown=function(e){e.stopPropagation();drag(e);};
+  thumb.ontouchstart=function(e){e.stopPropagation();drag(e);};
+}
+
+// ── BEST TIME CHART ──
+function renderBestTimeChart(){
+  if(!currentFloor) return;
+  var f=currentFloor,{seats}=makeLayout();
+  var load=SLOTS.map(function(sl,i){
+    return {sl:sl,hour:SLOT_HOURS[i],pct:seats.filter(function(s){return !!bookings[bKey(selectedDate,f,s.id,sl)];}).length/seats.length};
+  });
+  var mx=Math.max.apply(null,load.map(function(h){return h.pct;}).concat([0.01]));
+  var nowH=new Date().getHours();
+  var best=[...load].sort(function(a,b){return a.pct-b.pct;})[0];
+  document.getElementById('btcBars').innerHTML=load.map(function(h){
+    var bH=Math.max(4,Math.round((h.pct/mx)*46));
+    var col=h.pct<0.3?'#4caf82':h.pct<0.6?'#ffb300':'#ef5350';
+    var isNow=h.hour===nowH;
+    return '<div class="btc-bar" style="height:'+bH+'px;background:'+col+';opacity:'+(isNow?1:0.6)+'" title="'+h.sl+': '+Math.round(h.pct*100)+'% full">'+(isNow?'<div class="btc-now-marker"></div>':'')+'</div>';
+  }).join('');
+  document.getElementById('btcLabels').innerHTML=load.map(function(h,i){return '<div class="btc-label">'+(i%2===0?h.sl.split('–')[0]:'')+'</div>';}).join('');
+  document.getElementById('btcRecommend').innerHTML='💡 Best window: <strong style="color:#4caf82">'+best.sl+'</strong> — only '+Math.round(best.pct*100)+'% predicted';
+}
+
+// ── NOISE METER ──
+function renderNoiseMeter(){
+  if(!currentFloor) return;
+  var ns=Math.min(100,floorOcc[currentFloor]+(Math.random()*20-10));
+  var lbl=ns<30?'🤫 Silent Zone':ns<55?'🔉 Low Murmur':ns<75?'🔊 Moderate':'📢 Busy & Loud';
+  var col=ns<30?'#4caf82':ns<55?'#7bbc9e':ns<75?'#ffb300':'#ef5350';
+  document.getElementById('noiseDesc').textContent=lbl;
+  document.getElementById('noiseLevel').textContent=Math.round(ns)+'%';
+  document.getElementById('noiseLevel').style.color=col;
+  document.querySelectorAll('.noise-bar').forEach(function(b,i){
+    b.style.height=Math.round(4+(ns/100)*(8+i*1.5)+(Math.random()*4))+'px';b.style.background=col;
+  });
+  if(noiseTimer) clearInterval(noiseTimer);
+  noiseTimer=setInterval(function(){
+    document.querySelectorAll('.noise-bar').forEach(function(b,i){
+      b.style.height=Math.round(4+(ns/100)*(6+i*1.5)+(Math.random()*6))+'px';
+    });
+  },800);
+}
+
+// ── VIBE VOTING ──
+function renderVibeVoting(){
+  if(!currentFloor) return;
+  var f=currentFloor,myV=myVibeVote[f];
+  var tv=Object.values(vibeVotes[f]).reduce(function(a,b){return a+b;},0);
+  document.getElementById('vibeTotalVotes').textContent=tv+' votes today';
+  document.getElementById('vibeOpts').innerHTML=VIBES.map(function(v,i){
+    var pct=tv?Math.round(vibeVotes[f][i]/tv*100):0;
+    return '<div class="vibe-btn '+(myV===i?'voted':'')+'" data-pct="'+pct+'%" onclick="castVibe('+i+')" title="'+v.l+'"><div>'+v.e+'</div><div class="vibe-label">'+v.l+'</div></div>';
+  }).join('');
+  var bw=document.getElementById('vibeBarWrap');
+  if(myV!==undefined){
+    bw.classList.add('show');
+    bw.innerHTML=VIBES.map(function(v,i){
+      var pct=tv?Math.round(vibeVotes[f][i]/tv*100):0;
+      return '<div class="vibe-bar-row"><span style="width:20px">'+v.e+'</span><div class="vibe-bar-track"><div class="vibe-bar-fill" style="width:'+pct+'%"></div></div><span style="color:var(--muted);width:30px;text-align:right">'+pct+'%</span></div>';
+    }).join('');
+  } else {
+    bw.classList.remove('show');
+  }
+}
+
+function castVibe(idx){
+  var f=currentFloor;
+  if(myVibeVote[f]!==undefined) vibeVotes[f][myVibeVote[f]]=Math.max(0,vibeVotes[f][myVibeVote[f]]-1);
+  myVibeVote[f]=idx;vibeVotes[f][idx]=(vibeVotes[f][idx]||0)+1;
+  renderVibeVoting();renderFloorGrid();
+  pushActivity(currentUser.name+' rated Floor '+f+' as "'+VIBES[idx].l+'" '+VIBES[idx].e,'#c9a96e');
+}
+
+// ── SESSION PLANNER ──
+function runPlanner(){
+  var dur=+document.getElementById('plannerDuration').value,si=+document.getElementById('plannerStart').value;
+  var {seats}=makeLayout(),el=document.getElementById('plannerResult');
+  var found=null;
+  for(var i=0;i<seats.length&&!found;i++){
+    for(var j=si;j<=SLOTS.length-dur&&!found;j++){
+      var block=SLOTS.slice(j,j+dur);
+      if(block.every(function(sl){return !isBooked(seats[i].id,sl);})){
+        found={seat:seats[i],block:block,si:j};
+      }
+    }
+  }
+  el.classList.add('show');
+  if(!found){el.innerHTML='<div style="color:#ef5350">😔 No '+dur+'-hour block found from '+SLOTS[si]+'. Try shorter or later.</div>';return;}
+  el.innerHTML='<div style="color:#4caf82;font-weight:600;margin-bottom:6px">✅ Found a perfect block!</div>'
+    +'<div style="margin-bottom:6px">Seat <strong style="color:var(--accent)">'+found.seat.id+'</strong> · '+found.seat.vibe+'</div>'
+    +'<div style="margin-bottom:8px">'+found.block.map(function(sl){return '<span class="planner-slot-tag">'+sl+'</span>';}).join('')+'</div>'
+    +'<button class="btn-primary" style="padding:8px" onclick="bookBlock(\''+found.seat.id+'\','+found.si+','+dur+')">Book All '+dur+' Slots 🚀</button>';
+}
+
+function bookBlock(seatId,si,dur){
+  var block=SLOTS.slice(si,si+dur);
+  block.forEach(function(slot){
+    var k=bKey(selectedDate,currentFloor,seatId,slot);
+    bookings[k]={mine:true};
+    myBookings.push({date:selectedDate,floor:currentFloor,seatId:seatId,slot:slot,key:k});
+    startTimer(seatId,slot,k);
+  });
+  selectedSeatId=seatId;
+  document.getElementById('plannerResult').innerHTML='<div style="color:#4caf82">🎉 Booked '+dur+' consecutive slots on Seat '+seatId+'!</div>';
+  renderMap();renderMyBookings();renderSlots();
+  showToast('🎉 '+dur+'-Hour Block Booked!','Seat '+seatId+' · '+block[0]+' → '+block[block.length-1],'#4caf82');
+  pushActivity(currentUser.name+' booked a '+dur+'h study block on Seat '+seatId,'#4caf82');
+  document.getElementById('bookingPanel').style.display='block';
+  document.getElementById('bookingFor').innerHTML='Seat <strong>'+seatId+'</strong> — '+dur+' slots reserved';
+}
+
+// ── TOAST ──
+function showToast(title,body,color,actionCb,actionLabel){
+  color=color||'#4caf82';
+  var tc=document.getElementById('toastContainer'),toast=document.createElement('div');
+  toast.className='toast';toast.style.borderLeftColor=color;
+  toast.innerHTML='<div class="toast-title" style="color:'+color+'">'+title+'</div><div class="toast-body">'+body+'</div>'+(actionCb?'<div class="toast-action"><button>'+actionLabel+'</button></div>':'');
+  tc.appendChild(toast);
+  if(actionCb){
+    setTimeout(function(){
+      var b=toast.querySelector('.toast-action button');
+      if(b) b.onclick=function(){actionCb();dismissToast(toast);};
+    },10);
+  }
+  setTimeout(function(){dismissToast(toast);},actionCb?9000:4000);
+}
+function dismissToast(t){t.classList.add('out');setTimeout(function(){t.remove();},300);}
+
+// ── ACTIVITY FEED ──
+function pushActivity(msg,color){
+  color=color||'#8b95b8';
+  var feed=document.getElementById('activityFeed');if(!feed) return;
+  var div=document.createElement('div');div.className='activity-item';
+  var now=new Date(),time=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');
+  div.innerHTML='<div class="act-dot" style="background:'+color+'"></div><span style="color:'+color+';font-weight:500">'+time+'</span>&nbsp;'+msg;
+  feed.insertBefore(div,feed.firstChild);
+  while(feed.children.length>20) feed.removeChild(feed.lastChild);
+}
+
+function startActivityFeed(){
+  [
+    [NAMES[Math.floor(Math.random()*NAMES.length)]+' reserved LW3 on Floor 2','#4caf82'],
+    ['Floor 5 at '+Math.round(floorOcc[5])+'% capacity','#ffb300'],
+    [NAMES[Math.floor(Math.random()*NAMES.length)]+' joined waitlist for T6B','#ccaa00'],
+    ['System: Quiet hours on Floor 3','#8b95b8']
+  ].reverse().forEach(function(a){pushActivity(a[0],a[1]);});
+
+  function r(){
+    var t=[
+      function(){return [NAMES[Math.floor(Math.random()*NAMES.length)]+' reserved a seat on Floor '+(Math.ceil(Math.random()*7)),'#4caf82'];},
+      function(){return ['Window seat on Floor '+(Math.ceil(Math.random()*7))+' freed up','#ffb300'];},
+      function(){return [NAMES[Math.floor(Math.random()*NAMES.length)]+' booked a '+(Math.floor(Math.random()*3)+2)+'h block','#4caf82'];},
+      function(){return [NAMES[Math.floor(Math.random()*NAMES.length)]+' joined waitlist Floor '+(Math.ceil(Math.random()*7)),'#ccaa00'];},
+      function(){return ['Floor '+(Math.ceil(Math.random()*7))+' vibe: "'+VIBES[Math.floor(Math.random()*VIBES.length)].l+'"','#c9a96e'];}
+    ];
+    var result=t[Math.floor(Math.random()*t.length)]();
+    pushActivity(result[0],result[1]);
+    setTimeout(r,7000+Math.random()*8000);
+  }
+  setTimeout(r,5000);
+}
+</script>
+</body>
+</html>
